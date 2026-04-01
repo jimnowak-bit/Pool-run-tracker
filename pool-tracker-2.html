@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pool Tracker</title>
+<style>
+  :root {
+    --cobalt:        #1a3aff;
+    --cobalt-bright: #2d55ff;
+    --cobalt-mid:    #0f2299;
+    --cobalt-dark:   #060d3a;
+    --cobalt-glow:   rgba(45,85,255,0.5);
+    --electric:      #00cfff;
+    --electric-glow: rgba(0,207,255,0.45);
+    --chrome:        #e8eef5;
+    --chrome-bright: #ffffff;
+    --chrome-mid:    #b0bfcc;
+    --chrome-dim:    #6a7a8a;
+    --accent:        #ff3a6e;
+    --bg:            #03071a;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html { background: var(--bg); }
+
+  body {
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(45,85,255,0.28) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(0,207,255,0.18) 0%, transparent 55%),
+      linear-gradient(160deg, #060d3a 0%, #03071a 50%, #020510 100%);
+    color: var(--chrome);
+    font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    min-height: 100vh;
+    max-width: 430px;
+    margin: 0 auto;
+    overflow-x: hidden;
+    position: relative;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Grid overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(45,85,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,85,255,0.05) 1px, transparent 1px);
+    background-size: 30px 30px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Chrome border rail */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    border: 6px solid;
+    border-image: linear-gradient(135deg, #ffffff, #8090a8, #ffffff, #5a6a7a, #ffffff) 1;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  .app { position: relative; z-index: 1; padding: 0 0 100px; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 24px 22px 20px;
+    position: relative;
+    border-bottom: 1px solid rgba(232,238,245,0.1);
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 8%; right: 8%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--electric), transparent);
+    opacity: 0.7;
+  }
+
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+  .logo-area h1 {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.5px;
+    color: var(--chrome-bright);
+    text-shadow: 0 0 20px rgba(255,255,255,0.3);
+  }
+
+  .logo-area h1 em {
+    color: var(--electric);
+    font-style: normal;
+    display: block;
+    text-shadow: 0 0 16px var(--electric-glow);
+  }
+
+  .logo-area p {
+    font-size: 11px;
+    color: var(--chrome-dim);
+    margin-top: 5px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 400;
+  }
+
+  /* Chrome cue ball */
+  .cue-ball {
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 33% 28%, #ffffff 0%, #d0dae8 35%, #8090a8 70%, #3a4a5a 100%);
+    box-shadow: 4px 5px 14px rgba(0,0,0,0.8), inset -3px -3px 8px rgba(0,0,0,0.4), 0 0 20px rgba(232,238,245,0.15), inset 2px 2px 4px rgba(255,255,255,0.5);
+    flex-shrink: 0;
+    animation: slow-roll 22s linear infinite;
+  }
+
+  @keyframes slow-roll { to { transform: rotate(360deg); } }
+
+  /* ── MAIN CARD ── */
+  .session-card {
+    margin: 16px 13px;
+    background: linear-gradient(145deg, rgba(15,34,153,0.4) 0%, rgba(6,13,58,0.7) 100%);
+    border-radius: 20px;
+    border: 1px solid rgba(232,238,245,0.12);
+    overflow: hidden;
+    box-shadow: 0 12px 50px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07), 0 0 0 1px rgba(45,85,255,0.2);
+  }
+
+  .session-header {
+    padding: 13px 20px;
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid rgba(232,238,245,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .session-status { display: flex; align-items: center; gap: 9px; }
+
+  .status-dot {
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: var(--cobalt-mid);
+    transition: all 0.4s;
+  }
+
+  .status-dot.active {
+    background: var(--electric);
+    box-shadow: 0 0 14px var(--electric-glow);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 14px var(--electric-glow); }
+    50%      { box-shadow: 0 0 4px var(--electric-glow); opacity: 0.5; }
+  }
+
+  .status-text {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--chrome-mid);
+  }
+
+  .session-time {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--electric);
+    letter-spacing: 2px;
+    text-shadow: 0 0 12px var(--electric-glow);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── BIG NUMBER ── */
+  .run-display {
+    padding: 28px 20px 14px;
+    text-align: center;
+  }
+
+  .run-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--electric);
+    margin-bottom: 6px;
+    text-shadow: 0 0 10px var(--electric-glow);
+  }
+
+  .run-number {
+    font-size: 120px;
+    font-weight: 900;
+    line-height: 1;
+    display: block;
+    min-height: 120px;
+    color: var(--chrome-bright);
+    text-shadow: 0 0 40px rgba(255,255,255,0.2), 0 4px 20px rgba(0,0,0,0.6);
+    transition: transform 0.12s cubic-bezier(0.34,1.56,0.64,1), color 0.1s, text-shadow 0.1s;
+    letter-spacing: -4px;
+  }
+
+  .run-number.bump {
+    transform: scale(1.18);
+    color: var(--electric);
+    text-shadow: 0 0 40px var(--electric-glow), 0 4px 16px rgba(0,0,0,0.4);
+  }
+
+  /* ── STAT BOXES ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 4px 16px 16px;
+  }
+
+  .stat-box {
+    background: rgba(0,0,0,0.3);
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid rgba(232,238,245,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,207,255,0.5), transparent);
+  }
+
+  .stat-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--chrome-dim);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 42px;
+    font-weight: 900;
+    color: var(--electric);
+    line-height: 1;
+    text-shadow: 0 0 16px var(--electric-glow);
+    letter-spacing: -1px;
+  }
+
+  .stat-sub {
+    font-size: 12px;
+    color: var(--chrome-dim);
+    margin-top: 3px;
+  }
+
+  /* ── TAP BUTTON ── */
+  .tap-zone { padding: 0 16px 14px; }
+
+  .tap-button {
+    width: 100%;
+    height: 116px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, var(--cobalt-bright) 0%, var(--cobalt) 50%, var(--cobalt-mid) 100%);
+    border: 1px solid rgba(255,255,255,0.2);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 8px 32px var(--cobalt-glow), 0 4px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.3);
+    transition: transform 0.08s, box-shadow 0.08s;
+    -webkit-user-select: none;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Sheen sweep */
+  .tap-button::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -80%; width: 50%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+    transform: skewX(-15deg);
+    animation: sheen 3.5s ease-in-out infinite;
+  }
+
+  @keyframes sheen {
+    0%,65% { left: -80%; }
+    80%    { left: 130%; }
+    100%   { left: 130%; }
+  }
+
+  .tap-button:active { transform: translateY(4px) scale(0.975); box-shadow: 0 2px 12px var(--cobalt-glow); }
+  .tap-button.inactive {
+    background: linear-gradient(145deg, rgba(15,34,100,0.8) 0%, rgba(6,13,40,0.9) 100%);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5), 0 4px 0 rgba(0,0,0,0.5);
+    border-color: rgba(232,238,245,0.08);
+  }
+  .tap-button.inactive::before { display: none; }
+
+  .tap-icon { font-size: 36px; line-height: 1; position: relative; z-index: 1; }
+
+  .tap-label {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--chrome-bright);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    position: relative;
+    z-index: 1;
+    text-shadow: 0 0 20px rgba(255,255,255,0.4);
+  }
+
+  .tap-button.inactive .tap-label { color: var(--chrome-dim); font-size: 15px; letter-spacing: 1px; }
+  .tap-button.inactive .tap-icon  { filter: grayscale(0.8) opacity(0.4); }
+
+  /* ── ACTION ROW ── */
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    padding: 0 16px 18px;
+  }
+
+  .action-btn {
+    padding: 15px 8px 13px;
+    border-radius: 14px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(232,238,245,0.08);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .action-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 15%; right: 15%;
+    height: 1px;
+  }
+
+  .action-btn:active { transform: scale(0.92); background: rgba(0,0,0,0.5); }
+
+  .btn-icon  { font-size: 22px; line-height: 1; }
+
+  .btn-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .action-btn.start-btn    { border-color: rgba(0,207,255,0.45); }
+  .action-btn.start-btn::before { background: linear-gradient(90deg, transparent, var(--electric-glow), transparent); }
+  .action-btn.start-btn .btn-label { color: var(--electric); }
+
+  .action-btn.subtract-btn { border-color: rgba(255,58,110,0.4); }
+  .action-btn.subtract-btn::before { background: linear-gradient(90deg, transparent, rgba(255,58,110,0.4), transparent); }
+  .action-btn.subtract-btn .btn-label { color: #ff7a9a; }
+
+  .action-btn.end-btn      { border-color: rgba(232,238,245,0.25); }
+  .action-btn.end-btn::before { background: linear-gradient(90deg, transparent, rgba(232,238,245,0.2), transparent); }
+  .action-btn.end-btn .btn-label { color: var(--chrome); }
+
+  /* ── TOP RUNS ── */
+  .section { margin: 6px 13px 0; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(232,238,245,0.1);
+    position: relative;
+  }
+
+  .section-header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 55%;
+    height: 1px;
+    background: linear-gradient(90deg, var(--electric), transparent);
+    opacity: 0.7;
+  }
+
+  .section-icon  { font-size: 20px; }
+
+  .section-title {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--chrome-bright);
+    text-shadow: 0 0 16px rgba(255,255,255,0.2);
+  }
+
+  .runs-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .run-entry {
+    display: flex;
+    align-items: center;
+    background: linear-gradient(135deg, rgba(15,34,153,0.25) 0%, rgba(6,13,58,0.5) 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(232,238,245,0.07);
+    padding: 14px 16px;
+    gap: 14px;
+    animation: slide-in 0.25s ease-out both;
+  }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .run-entry:nth-child(1) { border-color: rgba(0,207,255,0.45); background: linear-gradient(135deg, rgba(0,80,160,0.3) 0%, rgba(6,13,58,0.6) 100%); }
+  .run-entry:nth-child(2) { border-color: rgba(200,210,220,0.25); }
+  .run-entry:nth-child(3) { border-color: rgba(180,100,50,0.3); }
+
+  .run-rank { font-size: 24px; width: 30px; text-align: center; flex-shrink: 0; line-height: 1; }
+  .rank-other { font-size: 13px; font-weight: 700; color: var(--chrome-dim); }
+
+  .run-info { flex: 1; }
+
+  .run-balls {
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--chrome-bright);
+    line-height: 1;
+    letter-spacing: -0.5px;
+    text-shadow: 0 0 12px rgba(255,255,255,0.15);
+  }
+
+  .run-meta { font-size: 12px; color: var(--chrome-dim); margin-top: 4px; }
+
+  .run-delete {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.15);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 8px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .run-delete:active { color: var(--accent); background: rgba(255,58,110,0.15); }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--chrome-dim);
+    font-size: 15px;
+    line-height: 1.8;
+  }
+
+  .empty-icon { font-size: 44px; margin-bottom: 12px; display: block; opacity: 0.35; }
+
+  .hint {
+    text-align: center;
+    padding: 20px 20px 0;
+    font-size: 12px;
+    color: rgba(106,122,138,0.6);
+    line-height: 2;
+    letter-spacing: 0.3px;
+  }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    transform: scale(0);
+    animation: ripple-out 0.5s linear;
+    pointer-events: none;
+  }
+
+  @keyframes ripple-out { to { transform: scale(4); opacity: 0; } }
+
+  .record-flash {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%) scale(0);
+    background: linear-gradient(135deg, var(--cobalt-bright) 0%, var(--electric) 100%);
+    color: var(--bg);
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 24px 44px;
+    border-radius: 20px;
+    z-index: 300;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.3;
+    box-shadow: 0 20px 70px rgba(0,0,0,0.8), 0 0 0 2px rgba(255,255,255,0.3), 0 0 60px var(--electric-glow);
+  }
+
+  .record-flash.show {
+    animation: flash-pop 2.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+
+  @keyframes flash-pop {
+    0%   { transform: translate(-50%,-50%) scale(0); opacity: 0; }
+    14%  { transform: translate(-50%,-50%) scale(1.06); opacity: 1; }
+    22%  { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    72%  { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(0.9); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="header-inner">
+      <div class="logo-area">
+        <h1>Pool Practice<em>Tracker</em></h1>
+        <p>High run personal records</p>
+      </div>
+      <div class="cue-ball"></div>
+    </div>
+  </header>
+
+  <div class="session-card">
+    <div class="session-header">
+      <div class="session-status">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-text" id="statusText">Ready</span>
+      </div>
+      <div class="session-time" id="sessionTime">00:00</div>
+    </div>
+
+    <div class="run-display">
+      <div class="run-label">⚡ Current Run</div>
+      <span class="run-number" id="currentRun">0</span>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-label"><span>📍</span> Session Best</div>
+        <div class="stat-value" id="sessionBest">0</div>
+        <div class="stat-sub">this session</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>🏆</span> All-Time Best</div>
+        <div class="stat-value" id="allTimeBest">0</div>
+        <div class="stat-sub">personal record</div>
+      </div>
+    </div>
+
+    <div class="tap-zone">
+      <button class="tap-button inactive" id="tapBtn" onclick="handleTap(event)">
+        <span class="tap-icon">🎱</span>
+        <span class="tap-label" id="tapLabel">Start Session First</span>
+      </button>
+    </div>
+
+    <div class="action-row">
+      <button class="action-btn start-btn" onclick="startSession()">
+        <span class="btn-icon">▶️</span>
+        <span class="btn-label" id="startBtnLabel">Start</span>
+      </button>
+      <button class="action-btn subtract-btn" onclick="subtract()">
+        <span class="btn-icon">↩️</span>
+        <span class="btn-label">Undo</span>
+      </button>
+      <button class="action-btn end-btn" onclick="endRun()">
+        <span class="btn-icon">🏆</span>
+        <span class="btn-label">Log Run</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <span class="section-icon">📋</span>
+      <span class="section-title">Top Runs</span>
+    </div>
+    <div class="runs-list" id="runsList"></div>
+  </div>
+
+  <p class="hint">🎱 Tap the ball for each ball pocketed<br>🏆 Tap Log Run when your run ends</p>
+
+</div>
+
+<div class="record-flash" id="recordFlash"></div>
+
+<script>
+  let currentRun = 0, sessionBest = 0;
+  let sessionActive = false, sessionStart = null, timerInterval = null;
+  const $ = id => document.getElementById(id);
+
+  function getTopRuns() {
+    try { return JSON.parse(localStorage.getItem('poolRuns') || '[]'); }
+    catch { return []; }
+  }
+  function saveTopRuns(r) { localStorage.setItem('poolRuns', JSON.stringify(r)); }
+  function getAllTimeBest() { const r = getTopRuns(); return r.length ? r[0].balls : 0; }
+
+  function startTimer() {
+    sessionStart = Date.now();
+    timerInterval = setInterval(() => {
+      const s = Math.floor((Date.now() - sessionStart) / 1000);
+      $('sessionTime').textContent =
+        String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+    }, 1000);
+  }
+
+  function startSession() {
+    if (!sessionActive) {
+      sessionActive = true;
+      currentRun = sessionBest = 0;
+      updateDisplay();
+      startTimer();
+      $('statusDot').classList.add('active');
+      $('statusText').textContent = 'Active';
+      $('startBtnLabel').textContent = 'Reset';
+      $('tapBtn').classList.remove('inactive');
+      $('tapLabel').textContent = 'Tap Each Ball';
+    } else {
+      currentRun = 0;
+      updateDisplay();
+    }
+  }
+
+  function handleTap(e) {
+    if (!sessionActive) return;
+    const btn = $('tapBtn');
+    const rip = document.createElement('span');
+    rip.className = 'ripple';
+    const sz = Math.max(btn.clientWidth, btn.clientHeight);
+    rip.style.cssText = `width:${sz}px;height:${sz}px;`;
+    const rc = btn.getBoundingClientRect();
+    rip.style.left = ((e.clientX ?? rc.left+rc.width/2) - rc.left - sz/2) + 'px';
+    rip.style.top  = ((e.clientY ?? rc.top+rc.height/2) - rc.top  - sz/2) + 'px';
+    btn.appendChild(rip);
+    setTimeout(() => rip.remove(), 550);
+
+    currentRun++;
+    if (currentRun > sessionBest) sessionBest = currentRun;
+    updateDisplay();
+
+    const n = $('currentRun');
+    n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
+    setTimeout(() => n.classList.remove('bump'), 170);
+  }
+
+  function subtract() {
+    if (!sessionActive || currentRun <= 0) return;
+    currentRun--; updateDisplay();
+  }
+
+  function endRun() {
+    if (!sessionActive || currentRun === 0) return;
+    const runs = getTopRuns();
+    const isNew = currentRun > (runs.length ? runs[0].balls : 0);
+    runs.push({
+      balls: currentRun,
+      date: new Date().toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}),
+      duration: $('sessionTime').textContent,
+      id: Date.now()
+    });
+    runs.sort((a,b) => b.balls - a.balls);
+    if (runs.length > 20) runs.splice(20);
+    saveTopRuns(runs);
+
+    if (isNew) {
+      const f = $('recordFlash');
+      f.innerHTML = '🏆 New Record!<br>' + currentRun + ' Balls!';
+      f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+    }
+    currentRun = 0; updateDisplay(); renderRuns();
+  }
+
+  function deleteRun(id) {
+    saveTopRuns(getTopRuns().filter(r => r.id !== id));
+    renderRuns(); updateDisplay();
+  }
+
+  function updateDisplay() {
+    $('currentRun').textContent  = currentRun;
+    $('sessionBest').textContent = sessionBest;
+    $('allTimeBest').textContent = getAllTimeBest();
+  }
+
+  function renderRuns() {
+    const runs = getTopRuns();
+    const list = $('runsList');
+    if (!runs.length) {
+      list.innerHTML = `<div class="empty-state"><span class="empty-icon">🎱</span>Your top runs will appear here.<br>Start a session and get rolling!</div>`;
+      return;
+    }
+    const medals = ['🥇','🥈','🥉'];
+    list.innerHTML = runs.map((r,i) => `
+      <div class="run-entry">
+        <div class="run-rank ${i>=3?'rank-other':''}">${i<3?medals[i]:'#'+(i+1)}</div>
+        <div class="run-info">
+          <div class="run-balls">${r.balls} Balls</div>
+          <div class="run-meta">📅 ${r.date} &nbsp;·&nbsp; ⏱ ${r.duration}</div>
+        </div>
+        <button class="run-delete" onclick="deleteRun(${r.id})">✕</button>
+      </div>`).join('');
+  }
+
+  updateDisplay(); renderRuns();
+</script>
+</body>
+</html>
